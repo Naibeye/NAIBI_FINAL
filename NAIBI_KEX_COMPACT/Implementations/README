@@ -1,0 +1,38 @@
+NAIBI-KEX — COMPACT variant (one-row: only row 0 of t / u transmitted)
+Specification: NAIBI-Full.tex
+Functionality: Key Exchange (KEX), unauthenticated, ephemeral
+
+NAIBI-compact-KEX is the standard KEM-to-KEX construction over the compact
+NAIBI-KEM: the initiator sends a fresh ephemeral KEM public key (m1 = epk), the
+responder encapsulates against it, and both sides derive a shared session key.
+
+Folder structure (per ICCS Submission Requirements, Section 3.4)
+  Reference_Implementation/   Portable ISO C99 reference implementation (no platform-specific code)
+    NAIBI_COMPACT_128/  NAIBI_COMPACT_256/  NAIBI_COMPACT_512/
+  Optimized_Implementation/   Optimized implementation (AVX2 NTT; functionally identical, identical KATs)
+    NAIBI_COMPACT_128/  NAIBI_COMPACT_256/  NAIBI_COMPACT_512/
+  Additional_Implementation/  (none provided)
+  README                      This file
+
+Algorithm instances
+  NAIBI_COMPACT_128  128-bit (NIST-category I)
+  NAIBI_COMPACT_256  256-bit (NIST-category V)
+  NAIBI_COMPACT_512  512-bit (NGCC-512)
+
+Files in each instance folder
+  KEX_AlgorithmInstance.c   NAIBI-KEX protocol (init / pass1 / pass2 / derive) built on the compact NAIBI-KEM.
+  KEX_AlgorithmInstance.h   Public KEX API (ICCS) and instance selector (#define NAIBI_LEVEL).
+  ntt_inline.h              Portable C99 negacyclic NTT (Reference); ntt_avx2.h is the AVX2 NTT (Optimized).
+  auxfunc.c / auxfunc.h     ICCS-provided symmetric primitives (SM3-based H, G, KDF, XOF).
+  drng.c / drng.h           ICCS-provided deterministic random number generator.
+  KAT_KEX.c                 Known-Answer-Test vector generator.
+  naibikex_test.c           Self-test: full key-exchange round-trip and reproducibility.
+  Makefile                  Build script: gcc -std=c99 -O2 -Wall -Wextra.
+
+Build & test (per instance)
+  cd Reference_Implementation/NAIBI_COMPACT_128 && make
+  ./naibikex_test     # key-exchange round-trip self-test
+  ./kat_kex           # generates KAT vectors
+
+Known-Answer-Test vectors and self-assessment benchmarks are provided at the
+algorithm root in ../Test_Vectors/ and ../Self_Assessment/ respectively.

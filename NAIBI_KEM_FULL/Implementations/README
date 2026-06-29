@@ -1,0 +1,35 @@
+NAIBI-KEM — FULL variant (full k*k matrix)
+Specification: NAIBI-Full.tex
+Functionality: Key Encapsulation Mechanism (KEM)
+
+Folder structure (per ICCS Submission Requirements, Section 3.4)
+  Reference_Implementation/   Portable ISO C99 reference implementation (no platform-specific code)
+    NAIBI_FULL_128/  NAIBI_FULL_256/  NAIBI_FULL_512/
+  Optimized_Implementation/   Optimized implementation (AVX2 NTT; functionally identical, identical KATs)
+    NAIBI_FULL_128/  NAIBI_FULL_256/  NAIBI_FULL_512/
+  Additional_Implementation/  (none provided)
+  README                      This file
+
+Algorithm instances
+  NAIBI_FULL_128  128-bit (NGCC-128, NIST-cat I)    k=2, n=512,  q=19457, eta=1, d_t=11, d_u=11, alpha=3, |ss|=32 B
+  NAIBI_FULL_256  256-bit (NGCC-256, NIST-cat III)  k=2, n=1024, q=40961, eta=1, d_t=12, d_u=12, alpha=3, |ss|=32 B
+  NAIBI_FULL_512  512-bit (NGCC-512, NIST-cat V)    k=2, n=2048, q=40961, eta=1, d_t=13, d_u=13, alpha=3, |ss|=64 B
+
+Files in each instance folder
+  KEM_AlgorithmInstance.c   Core NAIBI-KEM: KeyGen / Encaps / Decaps (FO-perp, implicit
+                            rejection) over NAIBI-PKE-OTP, full k*k matrix layout.
+  KEM_AlgorithmInstance.h   Public KEM/PKE API (ICCS) and instance selector (#define NAIBI_LEVEL).
+  ntt_inline.h              Portable C99 negacyclic NTT (Reference); ntt_avx2.h is the AVX2 NTT (Optimized).
+  auxfunc.c / auxfunc.h     ICCS-provided symmetric primitives (SM3-based H, G, KDF, XOF).
+  drng.c / drng.h           ICCS-provided deterministic random number generator.
+  KAT_KEM.c                 Known-Answer-Test vector generator.
+  naibikem_test.c           Self-test: KeyGen/Encaps/Decaps round-trip, implicit rejection, reproducibility.
+  Makefile                  Build script: gcc -std=c99 -O2 -Wall -Wextra.
+
+Build & test (per instance)
+  cd Reference_Implementation/NAIBI_FULL_128 && make
+  ./naibikem_test     # round-trip + implicit-rejection self-test
+  ./kat_kem           # generates KAT vectors
+
+Known-Answer-Test vectors and self-assessment benchmarks are provided at the
+algorithm root in ../Test_Vectors/ and ../Self_Assessment/ respectively.

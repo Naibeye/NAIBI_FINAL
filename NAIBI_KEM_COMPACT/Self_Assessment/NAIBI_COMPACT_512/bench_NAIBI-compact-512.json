@@ -1,0 +1,40 @@
+{
+  "algorithm_instance": "NAIBI-compact-512",
+  "subdir": "NAIBI_COMPACT_512",
+  "primitive": "KEM",
+  "test_start": "2026-06-21T20:04:48",
+  "test_end": "2026-06-21T20:04:49",
+  "iterations": 100,
+  "warmup": 10,
+  "environment": {
+    "cpu_model": "12th Gen Intel(R) Core(TM) i7-1265U",
+    "cpu_mhz": 398.94,
+    "mem_total_bytes": 33060225024,
+    "os": "Ubuntu 22.04.4 LTS",
+    "kernel": "6.8.0-124-generic",
+    "compiler": "gcc 11.4.0",
+    "build_tool": "GNU Make",
+    "build_flags": "-std=c99 -O2 -Wpedantic -Wall -Wextra",
+    "optimization_profile": "Reference Implementation Version",
+    "instruction_set": "x86-64",
+    "cycle_counter": "rdtsc/rdtscp"
+  },
+  "data_sizes_bytes": {
+    "pk": 6688,
+    "sk": 7808,
+    "ct": 6752,
+    "ss": 64
+  },
+  "performance": {
+    "keygen": { "avg_cycles": 3345458, "avg_ns": 1245134.1, "throughput_ops_per_s": 803.13 },
+    "encaps": { "avg_cycles": 5598181, "avg_ns": 2080421.8, "throughput_ops_per_s": 480.67 },
+    "decaps": { "avg_cycles": 7489322, "avg_ns": 2782675.1, "throughput_ops_per_s": 359.37 }
+  },
+  "resource_consumption": {
+    "static_mem_bytes": 1859584,
+    "peak_mem_bytes": 2215936
+  },
+  "functional": {
+    "round_trip_pass": true
+  }
+}

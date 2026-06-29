@@ -1,10 +1,13 @@
-NAIBI-KEX — FULL variant (full k*k matrix)
+NAIBI-KEX — FULL variant (NI-DH-ES, one-pass, ephemeral-static; full k*k matrix)
 Specification: NAIBI-Full.tex
-Functionality: Key Exchange (KEX), unauthenticated, ephemeral
+Functionality: Key Exchange (KEX), non-interactive ephemeral-static (NI-DH-ES)
 
-NAIBI-KEX is the standard KEM-to-KEX construction over NAIBI-KEM (full variant):
-the initiator sends a fresh ephemeral KEM public key, the responder encapsulates
-against it, and both sides derive a shared session key.
+NAIBI-KEX is the NI-DH-ES construction (Algorithm 4, direct reconciliation):
+B holds a static long-term key pair (pk_B, sk_B). A samples ephemeral coins, computes
+the full-matrix DH product with B's static public matrix T'_B, runs PExt to get hint H_A
+and key bits k_A, derives K_A = XOF("NAIBI-KDF"||k_A||Ū_A||pk_B), and sends m1 = (Ū_A, H_A).
+B decompresses Ū_A, runs PRec on U'_A·ρ(s_B) with H_A to recover k_B, and derives K_B.
+One pass; A is ephemeral (anonymous), B is statically authenticated.
 
 Folder structure (per ICCS Submission Requirements, Section 3.4)
   Reference_Implementation/   Portable ISO C99 reference implementation (no platform-specific code)

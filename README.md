@@ -10,8 +10,8 @@ The scheme comes in two structural variants — *Full* (k×k matrix) and *Compac
 |---|---|---|---|
 | [NAIBI_KEM_FULL](NAIBI_KEM_FULL/README.md) | KEM | Full (k×k) | Widest security margin; full matrix pk and ct |
 | [NAIBI_KEM_COMPACT](NAIBI_KEM_COMPACT/README.md) | KEM | Compact (row-0) | ~50% smaller pk and ct at equal security |
-| [NAIBI_KEX_FULL](NAIBI_KEX_FULL/README.md) | KEX | Full (k×k) | Ephemeral 2-pass key exchange from the full KEM |
-| [NAIBI_KEX_COMPACT](NAIBI_KEX_COMPACT/README.md) | KEX | Compact (row-0) | Ephemeral 2-pass key exchange from the compact KEM |
+| [NAIBI_KEX_FULL](NAIBI_KEX_FULL/README.md) | KEX | Full (k×k) | NI-DH-ES (one-pass, ephemeral-static) built on the full KEM |
+| [NAIBI_KEX_COMPACT](NAIBI_KEX_COMPACT/README.md) | KEX | Compact (row-0) | NI-DH-ES (one-pass, ephemeral-static) built on the compact KEM |
 
 ## Parameter sets
 
@@ -33,16 +33,19 @@ The scheme comes in two structural variants — *Full* (k×k matrix) and *Compac
 
 All instances share: α=3, η=1. Shared secret: 32 bytes (NGCC-128/256), 64 bytes (NGCC-512).
 
-### KEX message sizes
+### KEX sizes (NI-DH-ES, one-pass)
 
-| Instance | \|m1\| (B) | \|m2\| (B) | \|sta\| (B) | \|ss\| (B) | Security |
+`pk_B` / `sk_B` = B's static long-term key pair (distributed via PKI, one-time).  
+`m1` = A's sole message = KEM ciphertext. `sta` = shared secret stored by A (= `|ss|`).
+
+| Instance | \|pk_B\| (B) | \|sk_B\| (B) | \|m1\|=\|ct\| (B) | \|ss\| (B) | Security |
 |---|---|---|---|---|---|
-| NAIBI-KEX-I            | 2848  | 3104  | 3168  | 32 | NGCC-128 |
-| NAIBI-KEX-V            | 6176  | 6688  | 6752  | 32 | NGCC-256 |
-| NAIBI-KEX-VII          | 13344 | 14400 | 14464 | 64 | NGCC-512 |
-| NAIBI-KEX-compact-I    | 1440  | 1472  | 1760  | 32 | NGCC-128 |
-| NAIBI-KEX-compact-V    | 3104  | 3136  | 3680  | 32 | NGCC-256 |
-| NAIBI-KEX-compact-512  | 6688  | 6752  | 7808  | 64 | NGCC-512 |
+| NAIBI-KEX-I            |  2848 |  3168 |  3104 | 32 | NGCC-128 |
+| NAIBI-KEX-V            |  6176 |  6752 |  6688 | 32 | NGCC-256 |
+| NAIBI-KEX-VII          | 13344 | 14464 | 14400 | 64 | NGCC-512 |
+| NAIBI-KEX-compact-I    |  1440 |  1760 |  1472 | 32 | NGCC-128 |
+| NAIBI-KEX-compact-V    |  3104 |  3680 |  3136 | 32 | NGCC-256 |
+| NAIBI-KEX-compact-512  |  6688 |  7808 |  6752 | 64 | NGCC-512 |
 
 ## Repository layout
 
@@ -130,17 +133,25 @@ ct = Compress(u, d_u)  ||  c(32 B)  ||  pack(h)  (k² polys + k²n hint bits)
 ss = KDF(K̄ || H(ct)),   (K̄, r) = G(m || H(pk)), re-enc check
 ```
 
-**KEX protocol (2-pass, KEM-to-KEX):**
+**KEX protocol (NI-DH-ES, one-pass, ephemeral-static, direct Peikert reconciliation):**
 
 ```
-Initiator A                              Responder B
------------                              -----------
-(epk, esk) = KEM.KeyGen()
-m1 = epk          ─── m1 (epk) ──►
-                                         (ct, ss) = KEM.Encaps(epk)
-                  ◄── m2 (ct)  ───       m2 = ct
-ss_A = KEM.Decaps(esk, ct)               ss_B = ss
+Initiator A (ephemeral)                       Responder B (static long-term)
+-----------------------                       ------------------------------
+                                              (pk_B, sk_B) = KeyGen()   [once]
+(s', e', e'', ebar) ← expand_coins(random)
+ū_A = Compress(a^T[0]·ρ(s') + e', d_u)
+r_A = τ'_B·ρ(s') + e''
+(h_A, k_A) = PExt(r_A; ebar)                 [A emits the hint]
+K_A = XOF("NAIBI-KDF" || k_A || ū_A || pk_B)
+m1 = (ū_A, h_A)  ─── m1 ──►
+                                              u'_A = Decompress(ū_A, d_u)
+                                              k_B  = PRec(u'_A·ρ(s_B), h_A)
+                                              K_B  = XOF("NAIBI-KDF" || k_B || ū_A || pk_B)
 ```
+
+A is anonymous (no long-term key). B is implicitly authenticated via sRLWEAα hardness.
+The ephemeral party A emits the hint to prevent key-mismatch attacks on B's static `s_B`.
 
 Hash suite: SHA3-256 (`H`), SHA3-512 (`G`), SHAKE-256 (`KDF`), SHAKE-128 (`XOF`).
 
@@ -181,9 +192,9 @@ Full results and comparison scripts are in [bench/](bench/).
 
 | Instance | KeyGen ref | KeyGen AVX2 | ×speedup | Encaps ref | Encaps AVX2 | ×speedup | Decaps ref | Decaps AVX2 | ×speedup |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| NAIBI-compact-I (NGCC-128)   |   963,170 |   671,134 | 1.44× | 1,492,911 |   876,502 | 1.70× |  1,918,548 |  1,126,884 | 1.70× |
-| NAIBI-compact-V (NGCC-256)   | 3,631,042 | 1,651,326 | 2.20× | 3,536,975 | 1,916,279 | 1.85× |  4,557,849 |  2,488,470 | 1.83× |
-| NAIBI-compact-512 (NGCC-512) | 4,999,477 | 2,991,298 | 1.67× | 6,960,615 | 3,810,933 | 1.83× | 12,706,621 |  4,963,382 | 2.56× |
+| NAIBI-compact-I (NGCC-128)   |   963,170 |   462,029 | 2.08× | 1,492,911 |   575,225 | 2.60× |  1,918,548 |    760,932 | 2.52× |
+| NAIBI-compact-V (NGCC-256)   | 3,631,042 |   937,609 | 3.87× | 3,536,975 | 1,239,655 | 2.85× |  4,557,849 |  1,611,558 | 2.83× |
+| NAIBI-compact-512 (NGCC-512) | 4,999,477 | 1,876,026 | 2.66× | 6,960,615 | 2,547,242 | 2.73× | 12,706,621 |  3,338,694 | 3.81× |
 
 ### AVX2 vs liboqs peers — NGCC-128
 
@@ -192,9 +203,9 @@ Full results and comparison scripts are in [bench/](bench/).
 | Full (NAIBI-I)           | BIKE-L1    | 1,141,369 |    488,031 |  2.34× | 1,763,166 |    114,781 | 15.36× | 2,041,523 |  1,764,309 |  1.16× |
 | Full (NAIBI-I)           | HQC-128    | 1,141,369 |  4,006,874 | 0.28× ✓ | 1,763,166 |  8,022,274 | 0.22× ✓ | 2,041,523 | 12,212,770 | 0.17× ✓ |
 | Full (NAIBI-I)           | ML-KEM-512 | 1,141,369 |     25,015 | 45.63× | 1,763,166 |     27,681 | 63.70× | 2,041,523 |     32,918 | 62.02× |
-| Compact (NAIBI-compact-I) | BIKE-L1    |   671,134 |    488,031 |  1.37× |   876,502 |    114,781 |  7.64× | 1,126,884 |  1,764,309 |  0.64× ✓ |
-| Compact (NAIBI-compact-I) | HQC-128    |   671,134 |  4,006,874 | 0.17× ✓ |   876,502 |  8,022,274 | 0.11× ✓ | 1,126,884 | 12,212,770 |  0.09× ✓ |
-| Compact (NAIBI-compact-I) | ML-KEM-512 |   671,134 |     25,015 | 26.83× |   876,502 |     27,681 | 31.66× | 1,126,884 |     32,918 |  34.23× |
+| Compact (NAIBI-compact-I) | BIKE-L1    |   462,029 |    488,031 |  0.95× ✓ |   575,225 |    114,781 |  5.01× |   760,932 |  1,764,309 |  0.43× ✓ |
+| Compact (NAIBI-compact-I) | HQC-128    |   462,029 |  4,006,874 | 0.12× ✓ |   575,225 |  8,022,274 | 0.07× ✓ |   760,932 | 12,212,770 |  0.06× ✓ |
+| Compact (NAIBI-compact-I) | ML-KEM-512 |   462,029 |     25,015 | 18.47× |   575,225 |     27,681 | 20.78× |   760,932 |     32,918 |  23.12× |
 
 ### AVX2 vs liboqs peers — NGCC-256
 
@@ -203,9 +214,9 @@ Full results and comparison scripts are in [bench/](bench/).
 | Full (NAIBI-V)           | BIKE-L3    | 3,855,819 |  1,404,939 |  2.74× | 4,263,758 |    261,627 | 16.30× | 4,780,923 |  5,555,566 | 0.86× ✓ |
 | Full (NAIBI-V)           | HQC-192    | 3,855,819 | 11,604,964 | 0.33× ✓ | 4,263,758 | 23,162,790 | 0.18× ✓ | 4,780,923 | 35,036,211 | 0.14× ✓ |
 | Full (NAIBI-V)           | ML-KEM-768 | 3,855,819 |     40,477 | 95.26× | 4,263,758 |     42,665 | 99.94× | 4,780,923 |     51,441 | 92.94× |
-| Compact (NAIBI-compact-V) | BIKE-L3    | 1,651,326 |  1,404,939 |  1.18× | 1,916,279 |    261,627 |  7.33× | 2,488,470 |  5,555,566 |  0.45× ✓ |
-| Compact (NAIBI-compact-V) | HQC-192    | 1,651,326 | 11,604,964 | 0.14× ✓ | 1,916,279 | 23,162,790 | 0.08× ✓ | 2,488,470 | 35,036,211 |  0.07× ✓ |
-| Compact (NAIBI-compact-V) | ML-KEM-768 | 1,651,326 |     40,477 | 40.80× | 1,916,279 |     42,665 | 44.91× | 2,488,470 |     51,441 |  48.38× |
+| Compact (NAIBI-compact-V) | BIKE-L3    |   937,609 |  1,404,939 |  0.67× ✓ | 1,239,655 |    261,627 |  4.74× | 1,611,558 |  5,555,566 |  0.29× ✓ |
+| Compact (NAIBI-compact-V) | HQC-192    |   937,609 | 11,604,964 | 0.08× ✓ | 1,239,655 | 23,162,790 | 0.05× ✓ | 1,611,558 | 35,036,211 |  0.05× ✓ |
+| Compact (NAIBI-compact-V) | ML-KEM-768 |   937,609 |     40,477 | 23.16× | 1,239,655 |     42,665 | 29.06× | 1,611,558 |     51,441 |  31.33× |
 
 ### AVX2 vs liboqs peers — NGCC-512
 
@@ -214,9 +225,9 @@ Full results and comparison scripts are in [bench/](bench/).
 | Full (NAIBI-VII)             | BIKE-L5     | 4,941,534 |  3,387,735 |  1.46× |  7,923,771 |    541,869 | 14.62× |  9,446,740 | 14,496,986 |  0.65× ✓ |
 | Full (NAIBI-VII)             | HQC-256     | 4,941,534 | 28,735,345 | 0.17× ✓ |  7,923,771 | 57,156,023 | 0.14× ✓ |  9,446,740 | 86,767,363 |  0.11× ✓ |
 | Full (NAIBI-VII)             | ML-KEM-1024 | 4,941,534 |     74,486 | 66.34× |  7,923,771 |     81,713 | 96.97× |  9,446,740 |     92,412 | 102.22× |
-| Compact (NAIBI-compact-512)  | BIKE-L5     | 2,991,298 |  3,387,735 | 0.88× ✓ |  3,810,933 |    541,869 |  7.03× |  4,963,382 | 14,496,986 |  0.34× ✓ |
-| Compact (NAIBI-compact-512)  | HQC-256     | 2,991,298 | 28,735,345 | 0.10× ✓ |  3,810,933 | 57,156,023 | 0.07× ✓ |  4,963,382 | 86,767,363 |  0.06× ✓ |
-| Compact (NAIBI-compact-512)  | ML-KEM-1024 | 2,991,298 |     74,486 | 40.16× |  3,810,933 |     81,713 | 46.64× |  4,963,382 |     92,412 |  53.72× |
+| Compact (NAIBI-compact-512)  | BIKE-L5     | 1,876,026 |  3,387,735 | 0.55× ✓ |  2,547,242 |    541,869 |  4.70× |  3,338,694 | 14,496,986 |  0.23× ✓ |
+| Compact (NAIBI-compact-512)  | HQC-256     | 1,876,026 | 28,735,345 | 0.07× ✓ |  2,547,242 | 57,156,023 | 0.04× ✓ |  3,338,694 | 86,767,363 |  0.04× ✓ |
+| Compact (NAIBI-compact-512)  | ML-KEM-1024 | 1,876,026 |     74,486 | 25.18× |  2,547,242 |     81,713 | 31.17× |  3,338,694 |     92,412 |  36.13× |
 
 > Ratio < 1 (✓) means NAIBI is faster. Peer cycles: liboqs Release build, same TSC harness.  
 > ML-KEM uses liboqs' AVX2-native NTT; HQC/BIKE use liboqs' C reference paths.

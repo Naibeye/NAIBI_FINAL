@@ -1,10 +1,13 @@
-NAIBI-KEX — COMPACT variant (one-row: only row 0 of t / u transmitted)
-Specification: NAIBI-Full.tex
-Functionality: Key Exchange (KEX), unauthenticated, ephemeral
+NAIBI-KEX — COMPACT variant (NI-DH-ES, one-pass, ephemeral-static; one-row layout)
+Specification: NAIBI-Compact.tex
+Functionality: Key Exchange (KEX), non-interactive ephemeral-static (NI-DH-ES)
 
-NAIBI-compact-KEX is the standard KEM-to-KEX construction over the compact
-NAIBI-KEM: the initiator sends a fresh ephemeral KEM public key (m1 = epk), the
-responder encapsulates against it, and both sides derive a shared session key.
+NAIBI-compact-KEX is the NI-DH-ES construction (Algorithm 4, direct reconciliation):
+B holds a static long-term key pair (pk_B, sk_B). A samples ephemeral coins, computes
+the one-row DH product with B's static public row τ'_B, runs PExt to get hint h_A and
+key bits k_A, derives K_A = XOF("NAIBI-KDF"||k_A||ū_A||pk_B), and sends m1 = (ū_A, h_A).
+B decompresses ū_A, runs PRec on u'_A·ρ(s_B) with h_A to recover k_B, and derives K_B.
+One pass; A is ephemeral (anonymous), B is statically authenticated.
 
 Folder structure (per ICCS Submission Requirements, Section 3.4)
   Reference_Implementation/   Portable ISO C99 reference implementation (no platform-specific code)
